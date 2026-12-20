@@ -1,0 +1,32 @@
+name: Import verified SonyBridge source
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/import.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'F7eakd/SonyBridge'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify archive and source tree before committing
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '9e6b5cc3bccc8c8927d6dacd2d2eefb219ea180be534c6eb212dde7644a9c029  SonyBridge-source.zip' | sha256sum -c -
+          unzip -q SonyBridge-source.zip -d "$RUNNER_TEMP/import"
+          cp -a "$RUNNER_TEMP/import/SonyBridge/." .
+          git rm -- SonyBridge-source.zip
+          git add -f -- .
+          cp .git/index "$RUNNER_TEMP/verify-index"
+          (
+            export GIT_INDEX_FILE="$RUNNER_TEMP/verify-index"
+            git update-index --force-remove .github/workflows/import.yml
+            test "$(git write-tree)" = "1165283ed9bcf0df7ed4c1d711080277ab92dc0c"
+          )
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m 'Import SonyBridge sources, assets, tests and bilingual documentation'
+          git push origin HEAD:main
